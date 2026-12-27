@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 24
       - name: Install
-        run: npm install --workspaces --include-workspace-root
+        run: npm ci
       - name: Lint
         run: npm run lint
       - name: Format check

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- **Bump the OpenTelemetry instrumentations and OTLP exporter to 0.223** to clear
+  GHSA-3v2p-hm54-8qcq (`@opentelemetry/instrumentation-http` could write sensitive
+  information to the log). No API or behavior change.
+
 ## 0.1.2
 
 - **Export spans with `SimpleSpanProcessor` instead of `BatchSpanProcessor`.** On
