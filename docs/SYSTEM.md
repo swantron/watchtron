@@ -115,6 +115,8 @@ The prober, control plane, and verify workflow all read it.
 | swantron   | swantron.com   | GitHub Pages (Hugo)       | black-box | post-deploy | 1500 ms  |
 | mt         | mt.services    | Firebase Hosting          | black-box | post-deploy | 1200 ms  |
 | wrenchtron | wrenchtron.com | Firebase Hosting          | black-box | post-deploy | 1800 ms  |
+| utvtron    | utvtron.com    | Firebase Hosting          | black-box | post-deploy | 1800 ms  |
+| clumpsum   | clumpsum.com   | Firebase Hosting          | black-box | schedule    | 1200 ms  |
 | jswan.dev  | jswan.dev      | self-hosted atproto PDS   | black-box | schedule    | 2000 ms  |
 
 - **white-box** = origin emits server spans (`@swantron/otel-bootstrap`); verify
@@ -145,6 +147,8 @@ basis).
 | swantron            | black-box (Hugo on Pages); post-deploy verify                              | `verify.yml`               |
 | mt                  | black-box (Firebase); post-deploy verify                                   | `verify.yml`               |
 | wrenchtron          | black-box (Firebase/Next PWA); post-deploy verify                          | `verify.yml`               |
+| utvtron             | black-box (Firebase/Next PWA); post-deploy verify                          | `verify.yml`               |
+| clumpsum            | black-box (Firebase static PWA); deployed by hand, so probed on cron       | `schedule.yml`             |
 | jswan.dev           | black-box upstream PDS — **no repo changes**; probed on cron               | `schedule.yml`             |
 
 `@swantron/otel-bootstrap` is published to public npm so tronswan + chomptron
@@ -188,7 +192,7 @@ Only Caddy (80/443) is exposed publicly; the Node process is loopback-only.
 | `ci.yml`                   | push/PR `main`                                                          | lint + format check + test; on `main` push, publish `@swantron/otel-bootstrap` (OIDC, idempotent)                                                                                           |
 | `terraform.yml`            | push/PR on `infra/**`                                                   | PR → plan (commented); `main` → apply. Resolves `TF_VAR_ci_service_account` from the SA key                                                                                                 |
 | `deploy-control-plane.yml` | push `main` on `registry/**`,`control-plane/**`,`packages/**`; dispatch | SSH via IAP, `git reset --hard origin/main`, reinstall deps, restart service, hit `/healthz`                                                                                                |
-| `schedule.yml`             | cron `*/30 * * * *`; dispatch                                           | probe + verify the **whole fleet** every 30 min — catches drift and silent outages between deploys, and covers `schedule`-only services (jswan.dev)                                         |
+| `schedule.yml`             | cron `*/30 * * * *`; dispatch                                           | probe + verify the **whole fleet** every 30 min — catches drift and silent outages between deploys, and covers `schedule`-only services (clumpsum, jswan.dev)                               |
 | `verify.yml`               | `workflow_call` (reusable)                                              | run the prober with `--verify` against a service; no-ops if `WATCHTRON_OTLP_ENDPOINT` unset, and **fails open** (warns, exit 0) when the control plane is unreachable unless `strict: true` |
 | `terraform-destroy.yml`    | manual dispatch                                                         | `terraform destroy` of the control-plane infra                                                                                                                                              |
 
@@ -202,6 +206,7 @@ Only Caddy (80/443) is exposed publicly; the Node process is loopback-only.
 | swantron   | `deploy.yml`        | Hugo build → Pages deploy → `watchtron-verify` (service: swantron)                                 |
 | mt         | `deploy.yml`        | Firebase deploy → `watchtron-verify` (service: mt)                                                 |
 | wrenchtron | `deploy.yml`        | test → Firebase deploy → `watchtron-verify` (service: wrenchtron)                                  |
+| utvtron    | `ci.yml`            | test → Firebase deploy → `watchtron-verify` (service: utvtron)                                     |
 
 The reusable `verify.yml` **skips gracefully** (exit 0) when the OTLP endpoint
 secret is absent, so wiring it into a repo before its secrets exist is safe. It

@@ -35,7 +35,7 @@ flowchart TD
     Probe["synthetic prober (undici)"]
   end
 
-  Fleet["tronswan · chomptron · swantron · mt · wrenchtron · jswan.dev"] -->|"post-deploy CI"| road
+  Fleet["tronswan · chomptron · swantron · mt · wrenchtron · utvtron · clumpsum · jswan.dev"] -->|"post-deploy CI"| road
   Probe -->|"tagged traffic: x-synthetic-run-id + W3C traceparent"| Live["live URL"]
   Probe -->|OTLP| Sink
   WB["white-box server spans (Express services)"] -->|OTLP| Sink

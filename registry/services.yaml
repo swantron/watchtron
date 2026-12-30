@@ -111,6 +111,34 @@ services:
       availabilityPct: 99
       p95LatencyMs: 1800
 
+  utvtron:
+    url: https://utvtron.com
+    host: firebase-hosting
+    stack: next.js static export pwa (no server)
+    whiteBox: false
+    mode: post-deploy
+    criticalRoutes:
+      - /
+      # The Play listing links here, so it has to stay up.
+      - /privacy
+    healthGate:
+      availabilityPct: 99
+      p95LatencyMs: 1800
+
+  clumpsum:
+    url: https://clumpsum.com
+    host: firebase-hosting
+    stack: static pwa (no build, no server)
+    whiteBox: false
+    # Deployed by hand with `firebase deploy`, so there is no CI to hook: probed on the cron.
+    mode: schedule
+    criticalRoutes:
+      - /
+      - /puzzles.js
+    healthGate:
+      availabilityPct: 99
+      p95LatencyMs: 1200
+
   jswan.dev:
     url: https://jswan.dev
     host: self-hosted

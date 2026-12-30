@@ -28,8 +28,17 @@ ${extra}`
 test('loads and validates the real fleet registry', () => {
   const { services, list } = loadRegistry();
   const names = list();
-  assert.equal(names.length, 6);
-  for (const expected of ['tronswan', 'chomptron', 'swantron', 'mt', 'wrenchtron', 'jswan.dev']) {
+  assert.equal(names.length, 8);
+  for (const expected of [
+    'tronswan',
+    'chomptron',
+    'swantron',
+    'mt',
+    'wrenchtron',
+    'utvtron',
+    'clumpsum',
+    'jswan.dev',
+  ]) {
     assert.ok(names.includes(expected), `registry missing ${expected}`);
   }
   // White-box services must declare an expectedServiceName.
