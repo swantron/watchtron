@@ -108,16 +108,16 @@ re-probes the whole fleet every 30 min to catch drift and silent outages.
 Single source of truth: [`registry/services.yaml`](../registry/services.yaml).
 The prober, control plane, and verify workflow all read it.
 
-| Service    | URL            | Host                      | Box       | Mode        | p95 gate |
-| ---------- | -------------- | ------------------------- | --------- | ----------- | -------- |
-| tronswan   | tronswan.com   | DigitalOcean App Platform | white-box | post-deploy | 1500 ms  |
-| chomptron  | chomptron.com  | GCP Cloud Run             | white-box | post-deploy | 3000 ms  |
-| swantron   | swantron.com   | GitHub Pages (Hugo)       | black-box | post-deploy | 1500 ms  |
-| mt         | mt.services    | Firebase Hosting          | black-box | post-deploy | 1200 ms  |
-| wrenchtron | wrenchtron.com | Firebase Hosting          | black-box | post-deploy | 1800 ms  |
-| utvtron    | utvtron.com    | Firebase Hosting          | black-box | post-deploy | 1800 ms  |
-| clumpsum   | clumpsum.com   | Firebase Hosting          | black-box | schedule    | 1200 ms  |
-| jswan.dev  | jswan.dev      | self-hosted atproto PDS   | black-box | schedule    | 2000 ms  |
+| Service    | URL            | Host                    | Box       | Mode        | p95 gate |
+| ---------- | -------------- | ----------------------- | --------- | ----------- | -------- |
+| tronswan   | tronswan.com   | GCP Cloud Run           | white-box | post-deploy | 1500 ms  |
+| chomptron  | chomptron.com  | GCP Cloud Run           | white-box | post-deploy | 3000 ms  |
+| swantron   | swantron.com   | GitHub Pages (Hugo)     | black-box | post-deploy | 1500 ms  |
+| mt         | mt.services    | Firebase Hosting        | black-box | post-deploy | 1200 ms  |
+| wrenchtron | wrenchtron.com | Firebase Hosting        | black-box | post-deploy | 1800 ms  |
+| utvtron    | utvtron.com    | Firebase Hosting        | black-box | post-deploy | 1800 ms  |
+| clumpsum   | clumpsum.com   | Firebase Hosting        | black-box | schedule    | 1200 ms  |
+| jswan.dev  | jswan.dev      | self-hosted atproto PDS | black-box | schedule    | 2000 ms  |
 
 - **white-box** = origin emits server spans (`@swantron/otel-bootstrap`); verify
   also asserts end-to-end correlation.
@@ -142,7 +142,7 @@ basis).
 | Repo                | Role in the system                                                         | watchtron workflow it uses |
 | ------------------- | -------------------------------------------------------------------------- | -------------------------- |
 | **watchtron** (hub) | control plane, prober, registry, otel-bootstrap, infra, reusable workflows | —                          |
-| tronswan            | white-box (Express ESM) on DO; post-deploy verify + DO env sync            | `verify.yml`               |
+| tronswan            | white-box (Express ESM) on Cloud Run; post-deploy verify                   | `verify.yml`               |
 | chomptron           | white-box (Express CJS) on Cloud Run; post-deploy verify                   | `verify.yml`               |
 | swantron            | black-box (Hugo on Pages); post-deploy verify                              | `verify.yml`               |
 | mt                  | black-box (Firebase); post-deploy verify                                   | `verify.yml`               |
@@ -198,15 +198,14 @@ Only Caddy (80/443) is exposed publicly; the Node process is loopback-only.
 
 ### Consumer repos
 
-| Repo       | Workflow            | Post-deploy gate                                                                                   |
-| ---------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| tronswan   | `cicd.yml`          | build/test → DO deploy poll + Playwright → `watchtron-verify` (service: tronswan)                  |
-| tronswan   | `watchtron-env.yml` | manual: patch the DO app spec with `WATCHTRON_*` runtime env vars                                  |
-| chomptron  | `ci.yml`            | Cloud Build image → Cloud Run deploy → `verify` (service: chomptron; probe tuning in the registry) |
-| swantron   | `deploy.yml`        | Hugo build → Pages deploy → `watchtron-verify` (service: swantron)                                 |
-| mt         | `deploy.yml`        | Firebase deploy → `watchtron-verify` (service: mt)                                                 |
-| wrenchtron | `deploy.yml`        | test → Firebase deploy → `watchtron-verify` (service: wrenchtron)                                  |
-| utvtron    | `ci.yml`            | test → Firebase deploy → `watchtron-verify` (service: utvtron)                                     |
+| Repo       | Workflow     | Post-deploy gate                                                                                   |
+| ---------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| tronswan   | `cicd.yml`   | build/test → Cloud Run deploy + Playwright → `watchtron-verify` (service: tronswan)                |
+| chomptron  | `ci.yml`     | Cloud Build image → Cloud Run deploy → `verify` (service: chomptron; probe tuning in the registry) |
+| swantron   | `deploy.yml` | Hugo build → Pages deploy → `watchtron-verify` (service: swantron)                                 |
+| mt         | `deploy.yml` | Firebase deploy → `watchtron-verify` (service: mt)                                                 |
+| wrenchtron | `deploy.yml` | test → Firebase deploy → `watchtron-verify` (service: wrenchtron)                                  |
+| utvtron    | `ci.yml`     | test → Firebase deploy → `watchtron-verify` (service: utvtron)                                     |
 
 The reusable `verify.yml` **skips gracefully** (exit 0) when the OTLP endpoint
 secret is absent, so wiring it into a repo before its secrets exist is safe. It
@@ -226,16 +225,15 @@ reachable control plane returning a failing verdict still fails the gate.
 | `WATCHTRON_OTLP_ENDPOINT`                          | every consumer repo + watchtron    | `https://watch.swantron.com` — prober export target |
 | `WATCHTRON_TOKEN`                                  | every consumer repo + watchtron    | bearer token for `/v1/traces` and `/verify`         |
 | `GOOGLE_CREDENTIALS`                               | watchtron                          | `watchtron-tf` SA key for Terraform + IAP SSH       |
-| `DIGITALOCEAN_ACCESS_TOKEN`                        | tronswan                           | poll DO deploys + patch app spec env                |
 | `FIREBASE_SERVICE_ACCOUNT` / `FIREBASE_PROJECT_ID` | mt, wrenchtron                     | Firebase Hosting deploys                            |
 | (none — OIDC)                                      | watchtron `publish-otel-bootstrap` | npm Trusted Publishing, no `NPM_TOKEN`              |
 
 ### White-box runtime env (the actual app processes)
 
-| Service   | Set where                                 | Vars                                                                                                                    |
-| --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| tronswan  | DO App Platform (via `watchtron-env.yml`) | `WATCHTRON_OTLP_ENDPOINT`, `WATCHTRON_TOKEN`, `WATCHTRON_SERVICE_NAME=tronswan-web`                                     |
-| chomptron | Cloud Run (via `deploy.sh`)               | same three + `WATCHTRON_SERVICE_VERSION=$GITHUB_SHA`; token from Secret Manager `watchtron-token`, name `chomptron-web` |
+| Service   | Set where                   | Vars                                                                                                                    |
+| --------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| tronswan  | Cloud Run (via `cicd.yml`)  | `WATCHTRON_OTLP_ENDPOINT`, `WATCHTRON_TOKEN` (Secret Manager `watchtron-token`), `WATCHTRON_SERVICE_NAME=tronswan-web`  |
+| chomptron | Cloud Run (via `deploy.sh`) | same three + `WATCHTRON_SERVICE_VERSION=$GITHUB_SHA`; token from Secret Manager `watchtron-token`, name `chomptron-web` |
 
 `WATCHTRON_SERVICE_NAME` must equal the registry's `expectedServiceName`, or
 end-to-end correlation won't match.
@@ -243,10 +241,8 @@ end-to-end correlation won't match.
 **Version assertion** is wired for chomptron: `deploy.sh` stamps the deploy's git
 SHA as `WATCHTRON_SERVICE_VERSION` and `ci.yml` passes the same SHA to `verify.yml`
 as `version:`, so the control plane confirms the correlated server span is serving
-that exact build. **tronswan defers it** — DO auto-deploys on push (CI only polls),
-so a per-deploy SHA would require patching the app spec, which itself rolls a
-second deployment; until that's addressed tronswan reports the default `0.0.0` and
-the version check is simply skipped.
+that exact build. **tronswan doesn't do this yet**: `cicd.yml` sets no `WATCHTRON_SERVICE_VERSION`, so
+tronswan reports the default `0.0.0` and the version check is skipped.
 
 ### Control-plane process env
 
@@ -285,7 +281,7 @@ These can't be self-served by the CI SA — they grant the CI SA its powers.
 5. **`terraform apply`** (via `terraform.yml`) → VM, IP, firewalls, IAP IAM.
 6. **DNS**: point `watch.swantron.com` A record at the static IP (Squarespace).
 7. **Per consumer repo**: set `WATCHTRON_OTLP_ENDPOINT` + `WATCHTRON_TOKEN`.
-8. **White-box runtime env**: run tronswan `watchtron-env.yml`; chomptron is in
+8. **White-box runtime env**: tronswan's is set in `cicd.yml`; chomptron is in
    `deploy.sh`.
 9. **npm**: publish `@swantron/otel-bootstrap@0.1.0` once manually, then configure
    the package's Trusted Publisher (GitHub Actions → `swantron/watchtron`,
@@ -343,5 +339,5 @@ the systemd unit) and redeploy white-box services.
 Designed to run at **$0**: the control plane is a free-tier `e2-micro`
 (us-central1) with a 30 GB standard disk; Caddy handles TLS for free; the buffer
 is in-memory (no DB); npm and GitHub Actions are free for this usage. The only
-non-free pieces (Cloud Run, DO, Firebase, the PDS) are pre-existing service hosts,
+non-free pieces (Cloud Run, Firebase, the PDS) are pre-existing service hosts,
 not watchtron itself.

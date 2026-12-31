@@ -45,9 +45,9 @@ flowchart TD
 
 ## Why it's interesting
 
-The fleet spans **five hosting models** — DigitalOcean App Platform, GCP Cloud
-Run, GitHub Pages, Firebase Hosting, and a self-hosted AT Protocol PDS. watchtron
-verifies all of them from one paved road:
+The fleet spans **four hosting models** — GCP Cloud Run, GitHub Pages, Firebase
+Hosting, and a self-hosted AT Protocol PDS. watchtron verifies all of them from
+one paved road:
 
 - **Black-box probing is universal** — works for the static sites and the
   unmodifiable upstream PDS.

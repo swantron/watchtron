@@ -57,7 +57,7 @@ Set these as repo/org secrets in each consumer repo:
 - `WATCHTRON_TOKEN` = the token generated above
 
 White-box services (tronswan, chomptron) also set the same two env vars in their
-runtime (DigitalOcean / Cloud Run) plus `WATCHTRON_SERVICE_NAME` matching the
+runtime (Cloud Run) plus `WATCHTRON_SERVICE_NAME` matching the
 registry's `expectedServiceName`.
 
 ## State & persistence
